@@ -1,118 +1,20 @@
 package farn.threeD_item.handler;
 
-import farn.threeD_item.Dropped3DItem;
-import farn.threeD_item.handler.apron.ApronHandler;
-import net.minecraft.block.Block;
 import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.MathHelper;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 public class VanillaItemRenderer {
 
-    @SuppressWarnings("unused")
-    public static void render(ItemRenderer renderer, ItemEntity ent, double x, double y, double z, float pitch, float yaw) {
-        renderer.random.setSeed(187L);
-        ItemStack stack = ent.stack;
-        if(stack.getItem() != null) {
-            GL11.glPushMatrix();
-            float yOffset = MathHelper.sin(((float)ent.age + yaw) / 10.0F + ent.initialRotationAngle) * 0.1F + 0.1F;
-            float rotation = (((float)ent.age + yaw) / 20.0F + ent.initialRotationAngle) * 57.295776F;
-            byte amount;
-            if(stack.count < 2) {
-                amount = 1;
-            } else if(stack.count < 16) {
-                amount = 2;
-            } else if(stack.count < 32) {
-                amount = 3;
-            } else {
-                amount = 4;
-            }
-
-            GL11.glTranslatef((float)x, (float)y + yOffset, (float)z);
-            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-            Block block = null;
-            if(stack.itemId < 256)
-                block = Block.BLOCKS[stack.itemId];
-
-            if(block != null && BlockRenderManager.isSideLit(block.getRenderType())) {
-                GL11.glRotatef(rotation, 0.0F, 1.0F, 0.0F);
-                renderer.bindTexture("/terrain.png");
-                if(Dropped3DItem.apron)
-                    ApronHandler.bindTexture(block);
-                float size = 0.25F;
-                int render = block.getRenderType();
-                if(render == 1 || render == 19 || render == 12 || render == 2)
-                    size = 0.5F;
-
-                GL11.glScalef(size, size, size);
-
-                for(int loop = 0; loop < amount; ++loop) {
-                    GL11.glPushMatrix();
-                    if(loop > 0) {
-                        float xOff = (renderer.random.nextFloat() * 2.0F - 1.0F) * 0.2F / size;
-                        float yOff = (renderer.random.nextFloat() * 2.0F - 1.0F) * 0.2F / size;
-                        float zOff = (renderer.random.nextFloat() * 2.0F - 1.0F) * 0.2F / size;
-                        GL11.glTranslatef(xOff, yOff, zOff);
-                    }
-
-                    float brightness = ent.getBrightnessAtEyes(1.0F);
-                    if(!Dropped3DItem.apron || ApronHandler.skipVanillaBlockRender(stack, renderer.blockRenderer, stack.getDamage(), brightness))
-                        renderer.blockRenderer.render(block, stack.getDamage(), brightness);
-                    GL11.glPopMatrix();
-                }
-            } else {
-                int textureId = stack.getTextureId();
-                GL11.glScalef(0.5F, 0.5F, 0.5F);
-
-                if(renderer.useCustomDisplayColor) {
-                    int color = Item.ITEMS[stack.itemId].getColorMultiplier(0);
-                    float brightness = ent.getBrightnessAtEyes(1.0F);
-                    float r = (float)(color >> 16 & 255) / 255.0F * brightness;
-                    float g = (float)(color >> 8 & 255) / 255.0F * brightness;
-                    float b = (float)(color & 255) / 255.0F * brightness;
-                    renderDroppedItem(renderer, stack, block, r, g, b, rotation, amount);
-                } else {
-                    renderDroppedItem(renderer, stack, block, 1F, 1F, 1F, rotation, amount);
-                }
-            }
-
-            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
-            GL11.glPopMatrix();
-        }
-    }
-
-    private static void renderDroppedItem(ItemRenderer renderer, ItemStack stack, Block block, float r, float g, float b, float rotation, int amount) {
-        Tessellator tess = Tessellator.INSTANCE;
-        int texture = stack.getTextureId();
-        float minU = (float)(texture % 16 * 16) / 256.0F;
-        float maxU = (float)(texture % 16 * 16 + 16) / 256.0F;
-        float minV = (float)(texture / 16 * 16) / 256.0F;
-        float maxV = (float)(texture / 16 * 16 + 16) / 256.0F;
+    public static void renderLoop(ItemEntity item, Tessellator tessellator, float minU, float maxU, float minV, float maxV, float yaw, int renderedAmount) {
         GL11.glPushMatrix();
-        GL11.glRotatef(rotation, 0.0F, 1.0F, 0.0F);
-        GL11.glTranslatef(-0.5F, -0.25F, -(0.084375F * (float)amount / 2.0F));
-        for(int loop = 0; loop < amount; ++loop) {
+        GL11.glRotatef((((float)item.age + yaw) / 20.0F + item.initialRotationAngle) * 57.295776F, 0.0F, 1.0F, 0.0F);
+        GL11.glTranslatef(-0.5F, -0.25F, -(0.084375F * (float) renderedAmount / 2.0F));
+        for(int loopIndex = 0; loopIndex < renderedAmount; ++loopIndex) {
             GL11.glTranslatef(0.0F, 0.0F, 0.084375F);
-            renderer.bindTexture(
-                    block != null ? "/terrain.png" : "/gui/items.png"
-            );
-            if(Dropped3DItem.apron)
-                ApronHandler.bindTexture(
-                        block != null ? block : Item.ITEMS[stack.itemId]
-                );
-
-            GL11.glColor4f(r, g, b, 1.0F);
-            render3DItem(tess, maxU, minV, minU, maxV, 256, 256,0.0625F);
+            VanillaItemRenderer.render3DItem(tessellator, maxU, minV, minU, maxV, 256, 256, 0.0625F);
         }
-
         GL11.glPopMatrix();
-
     }
 
     public static void render3DItem(

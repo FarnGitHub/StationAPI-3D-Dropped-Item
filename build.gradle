@@ -1,8 +1,7 @@
 plugins {
     id 'maven-publish'
-    id 'fabric-loom' version '1.17.20'
-    id 'babric-loom-extension' version '1.16.1'
-    id "com.modrinth.minotaur" version "2.+"
+    id "fabric-loom" version "1.19.4"
+    id "babric-loom-extension" version "1.19.1"
 }
 
 version = property("mod_version")
@@ -14,7 +13,7 @@ base {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -89,7 +88,7 @@ dependencies {
 
     modImplementation("net.modificationstation:StationAPI:${project.stapi_version}") {
         exclude group: "babric", module: "fabric-loader"
-        exclude group: "com.github.mineLdiver", module: "UnsafeEvents"
+        //exclude group: "com.github.mineLdiver", module: "UnsafeEvents"
     }
 
     if (project.hasProperty("modmenu_version")) {
@@ -167,6 +166,14 @@ processResources {
     }
 }
 
+configurations.configureEach {
+    if (canBeResolved && !canBeConsumed) {
+        attributes {
+            attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 8
 }
@@ -179,4 +186,17 @@ tasks.withType(GenerateModuleMetadata).configureEach {
 // Gradle 9 fails the build if there are no tests, but we are using the test package for a test mod
 tasks.withType(Test).configureEach {
     failOnNoDiscoveredTests = false
+}
+
+publishing {
+    repositories {
+        mavenLocal()
+    }
+
+    publications {
+        create("mavenJava", MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
 }
